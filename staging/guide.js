@@ -1,4 +1,4 @@
-/* The Ultimate Eczema Guide (c) MJ Empowered LLC. Build v261216150252 (staging). The guide data is not in this file. */
+/* The Ultimate Eczema Guide (c) MJ Empowered LLC. Build v261216150714 (staging). The guide data is not in this file. */
 (function(){
   var me = document.currentScript;
   var mount = document.getElementById("ee-mount");
@@ -13,7 +13,7 @@
      The guide's data lives on Michelle's private server (Google Apps Script), never in this code.
      Members unlock once with their purchase email; the server answers each search or scan. */
   var API_URL = window.EE_API_URL || "";
-  var ENGINE_V = "v261216150252";
+  var ENGINE_V = "v261216150714";
   var TOK_KEY = "ee_member_v1";
   function getTok(){ try { return localStorage.getItem(TOK_KEY) || ""; } catch(e){ return window.__eeTok || ""; } }
   function setTok(t){ window.__eeTok = t; try { if (t) localStorage.setItem(TOK_KEY, t); else localStorage.removeItem(TOK_KEY); } catch(e){} }
@@ -40,7 +40,7 @@
     var t = document.getElementById("ee-tool");
     t.classList.add("ee-checking");
     return api("vocab").then(function(v){
-      INGREDIENTS = v.ings || []; ADDITIVES = v.adds || []; buildDict();
+      INGREDIENTS = v.ings || []; ADDITIVES = v.adds || []; EXTRA_VOCAB = v.words || []; VOCAB = null; buildDict();
       t.classList.remove("ee-locked"); t.classList.remove("ee-checking");
     }).catch(function(e){ if (e.message !== "auth") lockTool("We couldn't reach the guide just now. Check your connection and try again."); });
   }
@@ -204,7 +204,43 @@
     });
     if (best && best.score >= 0.75 && best.score < 1) return { status:"maybe", suggestions:[best.name] };
     var letters = (text.match(/[a-z]/ig) || []).length;
-    return letters >= 3 && letters / text.replace(/\s/g,"").length > 0.7 ? { status:"ok", match:text.trim(), suggestions:[] } : { status:"unknown", suggestions:[] };
+    if (!(letters >= 3 && letters / text.replace(/\s/g,"").length > 0.7)) return { status:"unknown", suggestions:[] };
+    /* every word should be one we know; a misread word ("Organic tet") gets a question instead of a tick */
+    vocabScore("");
+    var bad = (text.toLowerCase().match(/[a-zà-ÿ]+/g) || []).filter(function(w){
+      if (w.length < 3 || w.length > 5) return false;   /* misreads are short scraps ("tet", "qil"); long unknown words are usually real (microcrystalline) */
+      return !(VOCAB[w] || VOCAB[w.replace(/(es|s)$/, "")] || VOCAB[w + "s"]);
+    });
+    if (!bad.length) return { status:"ok", match:text.trim(), suggestions:[] };
+    var fixed = text.trim(), allFixed = true;
+    bad.forEach(function(w){
+      var best = null, bs = 99, lim = w.length <= 4 ? 1 : 2;
+      for (var v in VOCAB){ if (Math.abs(v.length - w.length) > lim || v.length < 3) continue; var d = lev(w, v); if (d < bs){ bs = d; best = v; } }
+      if (best && bs <= lim) fixed = fixed.replace(new RegExp("\\b" + w + "\\b", "i"), function(m){ return m[0] === m[0].toUpperCase() ? best[0].toUpperCase() + best.slice(1) : best; });
+      else allFixed = false;
+    });
+    var sug = [];
+    if (bad.length === 1){
+      /* one unclear word: offer the closest few ("tet" -> beet, tea, teff) */
+      var w1 = bad[0], lim1 = w1.length <= 4 ? 2 : 2, cands = [];
+      var foodWord = {}; EXTRA_VOCAB.forEach(function(x){ foodWord[x] = 1; });
+      for (var v1 in VOCAB){
+        if (Math.abs(v1.length - w1.length) > lim1 || v1.length < 3 || /^(all|and|the|for|with|not|per|may|can|are|has|its|than|less|from|this|that)$/.test(v1)) continue;
+        var d1 = lev(w1, v1); if (d1 <= lim1) cands.push({ v:v1, d:d1, f:foodWord[v1] ? 0 : 1 });
+      }
+      /* closest first, then words from the guide's own foods, then longer words */
+      cands.sort(function(a, b){ return a.d - b.d || a.f - b.f || b.v.length - a.v.length; });
+      cands.slice(0, 3).forEach(function(c){
+        var t2 = text.trim().replace(new RegExp("\\b" + w1 + "\\b", "i"), function(m){ return m[0] === m[0].toUpperCase() ? c.v[0].toUpperCase() + c.v.slice(1) : c.v; });
+        if (sug.indexOf(t2) < 0) sug.push(t2);
+      });
+      if (sug.length) allFixed = true;
+    } else if (fixed.toLowerCase() !== text.trim().toLowerCase()) sug.push(fixed);
+    if (!allFixed){
+      var kept = text.trim().split(/\s+/).filter(function(w){ return bad.indexOf(w.toLowerCase().replace(/[^a-zà-ÿ]/g, "")) < 0; }).join(" ");
+      if (kept && sug.indexOf(kept) < 0 && kept.toLowerCase() !== text.trim().toLowerCase()) sug.push(kept);
+    }
+    return { status:"maybe", suggestions:sug.slice(0, 3) };
   }
   /* Raw OCR text -> list of ingredient strings */
   function parseLabel(raw){
@@ -290,7 +326,7 @@
         html += '<div class="ee-item ok"><span class="ee-name">✓ '+esc(it.text)+'</span><button class="ee-x" data-act="del" data-i="'+i+'" aria-label="Remove">×</button></div>';
       } else if (it.status === "maybe"){
         html += '<div class="ee-item maybe"><span class="ee-name">“'+esc(it.text)+'”</span><button class="ee-x" data-act="del" data-i="'+i+'" aria-label="Remove">×</button>'+
-          '<p class="ee-ask">Did you mean…</p><div class="ee-sug">'+
+          '<p class="ee-ask">'+(it.suggestions.length ? 'We couldn\'t read this clearly. Did you mean…' : 'We couldn\'t read this clearly. Keep it, edit it, or tap × to remove it.')+'</p><div class="ee-sug">'+
           it.suggestions.map(function(sg, j){ return '<button class="ee-mini" data-act="pick" data-i="'+i+'" data-j="'+j+'">'+esc(sg)+'</button>'; }).join("")+
           '<button class="ee-mini ee-plain" data-act="keep" data-i="'+i+'">Keep as is</button><button class="ee-mini ee-plain" data-act="edit" data-i="'+i+'">Edit</button></div></div>';
       } else {
@@ -335,12 +371,14 @@
   }
 
   /* Counts words that look like real ingredient words. Used to tell an upright reading from a sideways one. */
-  var VOCAB = null;
+  var VOCAB = null, EXTRA_VOCAB = [];   /* EXTRA_VOCAB: food, supplement and additive names from the server */
+  var LABEL_WORDS = "organic free range natural flavor flavors flavour flavours concentrate concentrated extract extracts juice puree purée paste powder dried fresh raw pink himalayan sea cane whole ground roasted toasted filtered carbonated purified enriched unbleached bleached cultured cultures pasteurized pasteurised grass fed wild caught virgin extra cold pressed refined unrefined sprouted gluten non gmo fat free low reduced sodium unsweetened sweetened plain greek style live active vegetable vegetables fruit fruits leaf leaves root roots seed seeds flower flowers bark peel rind zest pulp fibre fiber oil oils butter cream milk skim skimmed semi whey water spring mineral distilled vinegar wine cider syrup nectar honey sugar sugars sea salt kosher spices spice herbs herb seasoning colour color added vitamin vitamins mineral minerals acid acids gum gums starch modified natural less than contains preservative preservatives freshness maintain retain color stabilizer emulsifier thickener sweetener antioxidant kudzu nopal inulin chicory calendula marshmallow stevia malic monk agar pectin lecithin tapioca arrowroot cassava jicama yacon moringa spirulina turmeric curcumin quercetin beet beets teff tea teas yeast whey soy oat oats rye corn pea peas bean beans kale leek leeks fig figs date dates lime plum plums kiwi nut nuts cocoa cacao carob sago maca acai amla neem tulsi ghee lard suet tallow".split(" ");
   function vocabScore(text){
     if (!VOCAB){
       VOCAB = {};
       (COMMON.join(" ") + " ingredients inactive active seed oil extract leaf root flower fruit butter wax acid water aqua sodium potassium glycol alcohol gum powder juice kernel vitamin sulfate chloride oxide zinc tallow beeswax oat oatmeal fragrance parfum citrate benzoate sorbate glyceryl stearate peel bark herb essential sunflower jojoba coconut olive shea castor mango almond avocado rosemary lavender chamomile calendula aloe honey tocopherol sugar salt flour wheat corn syrup milk cream cheese whey soy lecithin starch vinegar natural flavor flavors color colors spices spice garlic onion tomato rice oats cane cocoa butter egg eggs yeast baking soda powder dextrose maltodextrin protein fiber pepper paste puree concentrate gum xanthan guar enriched niacin iron riboflavin thiamine folic preservative benzoate sorbate citric ascorbic lactic mustard dill yolk yolks juice lemon lime organic citrus acacia olive sunflower safflower canola apple cider paprika turmeric maple oregano basil parsley thyme cumin chili celery carrot potato sea black white brown whole grain sauce seed seeds vegetable vanilla cinnamon ginger almonds almond peanut cashew coconut chicken beef broth stock barley rye malt molasses agave pea lentil bean beans chickpea quinoa sesame tapioca arrowroot cassava capsule capsules softgel gelatin cellulose hypromellose vegetable magnesium stearate silicon dioxide rice extract standardized supplement facts serving vitamin mineral zinc calcium selenium chromium thistle berberine theanine fish omega acetyl cysteine")
         .toLowerCase().split(/[^a-z]+/).forEach(function(t){ if (t.length >= 3) VOCAB[t] = 1; });
+      LABEL_WORDS.concat(EXTRA_VOCAB).forEach(function(t){ if (t && t.length >= 3) VOCAB[t] = 1; });
     }
     return (text.toLowerCase().match(/[a-z]{3,}/g) || []).filter(function(t){ return VOCAB[t]; }).length;
   }
