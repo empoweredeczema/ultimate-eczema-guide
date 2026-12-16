@@ -1,4 +1,4 @@
-/* The Ultimate Eczema Guide (c) MJ Empowered LLC. Build v261216135917 (staging). The guide data is not in this file. */
+/* The Ultimate Eczema Guide (c) MJ Empowered LLC. Build v261216143143 (staging). The guide data is not in this file. */
 (function(){
   var me = document.currentScript;
   var mount = document.getElementById("ee-mount");
@@ -13,7 +13,7 @@
      The guide's data lives on Michelle's private server (Google Apps Script), never in this code.
      Members unlock once with their purchase email; the server answers each search or scan. */
   var API_URL = window.EE_API_URL || "";
-  var ENGINE_V = "v261216135917";
+  var ENGINE_V = "v261216143143";
   var TOK_KEY = "ee_member_v1";
   function getTok(){ try { return localStorage.getItem(TOK_KEY) || ""; } catch(e){ return window.__eeTok || ""; } }
   function setTok(t){ window.__eeTok = t; try { if (t) localStorage.setItem(TOK_KEY, t); else localStorage.removeItem(TOK_KEY); } catch(e){} }
@@ -211,14 +211,15 @@
     var t = (raw||"").replace(/\r/g,"");
     var start = t.search(/ingr[eé]dien[ts]s?\s*[:;.\-]?/i);
     if (start > -1) t = t.slice(start).replace(/^ingr[eé]dien[ts]s?\s*[:;.\-]?/i,"");
-    var stop = t.search(/\n\s*(directions|how to use|warning|warnings|caution|cautions|nutrition facts|supplement facts|allergen|contains\s*:?\s*(?:milk|wheat|soy|eggs?|peanuts?|tree nuts?|fish|shellfish|sesame|almonds?|coconut)|other information|storage|store at|contact|made in|distributed|manufactured|keep out|for external|net wt|net\.? ?wt|www\.|questions|suitable for|serving size|serving suggestion|batch|lot\b|expiry|exp\.? date|best before|use by|this is a|this product|recommended (use|dose|daily)|suggested use|dosage|do not exceed|take (one|two|1|2|\d)|store in|keep (in|away|the)|email|tel\b|phone)\b/i);
+    var stop = t.search(/\n\s*(directions|how to use|warning|warnings|caution|cautions|nutrition facts|supplement facts|allergen|contains\s*:?\s*(?:milk|wheat|soy|eggs?|peanuts?|tree nuts?|fish|shellfish|sesame|almonds?|coconut)|other information|storage|store at|contact|made in|distributed|manu\w{0,3}ctured|keep out|for external|net wt|net\.? ?wt|www\.|questions|suitable for|serving size|serving suggestion|batch|lot\b|expiry|exp\.? date|best before|use by|this is a|this product|recommended (use|dose|daily)|suggested use|dosage|do not exceed|take (one|two|1|2|\d)|store in|keep (in|away|the)|email|tel\b|phone)\b/i);
     if (stop > -1) t = t.slice(0, stop);
     t = t.replace(/-\n\s*/g,"").replace(/([a-z]{3,})\n([a-z]{1,2})(?=[,.;)]|\s|$)/g,"$1$2").replace(/\n+/g," ");
     t = t.replace(/\(?\s*\d+(\.\d+)?\s*%\s*\)?/g, " ");   /* "(67%)" */
     t = t.replace(/\bmay contain\s*\(?\+\/-\)?\s*:?/ig,",");
     return t.split(/[,;•·*]|\.\s+|\.$/).map(function(x){
       x = x.replace(/\b(for external use|keep (out|away|the|in)|per label|to use (the )?wipes?|close (the )?(pack|bag|lid|pouch)|reseal|discard|do not (use|flush)|avoid contact)\b.*$/i, "");
-      return x.replace(/\(\s*\)/g,"").replace(/^[\s:.\-–—_|'"`]+|[\s:.\-–—_|'"`]+$/g,"").replace(/\s{2,}/g," ");
+      x = x.replace(/^[^a-z0-9(]+/i, "").replace(/^[a-z]{2,12}:\s*/i, "");   /* stray symbols, a misread "Ingredients:" */
+      return x.replace(/\(\s*\)/g,"").replace(/^[\s:.\-–—_|'"`\\{}]+|[\s:.\-–—_|'"`\\{}]+$/g,"").replace(/\s{2,}/g," ");
     }).filter(function(x){ return x.length >= 2 && x.length <= 70 && /[a-z]/i.test(x); });
   }
 
@@ -359,7 +360,9 @@
       var sc=0; for (var k=1;k<bins.length;k++){ var d=bins[k]-bins[k-1]; sc+=d*d; } return sc;
     }
     var best=0, bs=-1;
-    for (var a=-89;a<=90;a+=2){ var v=score(a); if (v>bs){ bs=v; best=a; } }
+    /* Labels are photographed roughly upright or sideways, never at 45°. Skipping the diagonals stops
+       patterned backgrounds (plaid, tiles, granite) from winning over the text lines. */
+    for (var a=-89;a<=90;a+=2){ var m=((a%90)+90)%90; if (m>35 && m<55) continue; var v=score(a); if (v>bs){ bs=v; best=a; } }
     var fine=best; for (var a=best-2;a<=best+2;a+=0.5){ var v=score(a); if (v>bs){ bs=v; fine=a; } }
     return fine;
   }
