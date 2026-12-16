@@ -1,4 +1,4 @@
-/* The Ultimate Eczema Guide (c) MJ Empowered LLC. Build v261216145815 (staging). The guide data is not in this file. */
+/* The Ultimate Eczema Guide (c) MJ Empowered LLC. Build v261216150252 (staging). The guide data is not in this file. */
 (function(){
   var me = document.currentScript;
   var mount = document.getElementById("ee-mount");
@@ -13,7 +13,7 @@
      The guide's data lives on Michelle's private server (Google Apps Script), never in this code.
      Members unlock once with their purchase email; the server answers each search or scan. */
   var API_URL = window.EE_API_URL || "";
-  var ENGINE_V = "v261216145815";
+  var ENGINE_V = "v261216150252";
   var TOK_KEY = "ee_member_v1";
   function getTok(){ try { return localStorage.getItem(TOK_KEY) || ""; } catch(e){ return window.__eeTok || ""; } }
   function setTok(t){ window.__eeTok = t; try { if (t) localStorage.setItem(TOK_KEY, t); else localStorage.removeItem(TOK_KEY); } catch(e){} }
@@ -439,6 +439,32 @@
   }
   /* Rebuild the text from words the reader was reasonably sure of.
      Drops stray low-confidence bits (box art, neighboring panels). Score = average confidence of real-looking words. */
+  /* Where on the photo is the ingredient list? The heading, or else the tightest group of comma-filled lines.
+     Reading just that area a second time (as one block of text) recovers words the full-photo read skips. */
+  function focusRect(data, W, H){
+    var lines = (data.lines || []).filter(function(l){ return l.bbox && l.text; });
+    if (!lines.length) return null;
+    var lh = lines.map(function(l){ return l.bbox.y1 - l.bbox.y0; }).sort(function(a,b){ return a-b; })[Math.floor(lines.length/2)] || 20;
+    function isIng(l){ var t = l.text; return /ingr[eé]dien/i.test(t) || ((t.match(/,/g) || []).length >= 1 && (t.match(/[a-z]{3,}/ig) || []).length >= 2); }
+    lines = lines.slice().sort(function(a,b){ return a.bbox.y0 - b.bbox.y0; });
+    var groups = [], cur = null;
+    lines.forEach(function(l){
+      if (!isIng(l)) return;
+      if (cur && l.bbox.y0 - cur.y1 < lh * 2.5){ cur.ls.push(l); cur.y1 = Math.max(cur.y1, l.bbox.y1); }
+      else { cur = { ls:[l], y1:l.bbox.y1 }; groups.push(cur); }
+    });
+    if (!groups.length) return null;
+    function weight(g){ return g.ls.reduce(function(s, l){ return s + (l.text.match(/,/g) || []).length + (/ingr[eé]dien/i.test(l.text) ? 4 : 0); }, 0); }
+    groups.sort(function(a,b){ return weight(b) - weight(a); });
+    var g = groups[0].ls, x0 = 1e9, y0 = 1e9, x1 = 0, y1 = 0, head = false;
+    g.forEach(function(l){ x0 = Math.min(x0, l.bbox.x0); y0 = Math.min(y0, l.bbox.y0); x1 = Math.max(x1, l.bbox.x1); y1 = Math.max(y1, l.bbox.y1); if (/ingr[eé]dien/i.test(l.text)) head = true; });
+    var wpad = (x1 - x0) * 0.12;
+    var r = { left: Math.max(0, Math.round(x0 - wpad)), top: Math.max(0, Math.round(y0 - lh * (head ? 1.2 : 2.6))) };
+    r.width = Math.min(W, Math.round(x1 + wpad)) - r.left;
+    r.height = Math.min(H, Math.round(y1 + lh * 1.6)) - r.top;
+    if (r.width < 40 || r.height < lh * 1.5 || r.width * r.height > W * H * 0.6) return null;
+    return r;
+  }
   function cleanOcr(data){
     var raw = data.text || "", lines = data.lines || [];
     var header = /ingr[eé]dien/i.test(raw);
@@ -585,8 +611,9 @@
         var first = -tilt, best = null;
         console.log("[EE-OCR] v8 tilt", tilt);
         function readAt(deg, src){
-          return w.recognize(rotateCanvas(src || canvas, deg)).then(function(res){
-            var r = cleanOcr(res.data); r.words = vocabScore(r.text);
+          var rc = rotateCanvas(src || canvas, deg);
+          return w.recognize(rc).then(function(res){
+            var r = cleanOcr(res.data); r.words = vocabScore(r.text); r.data = res.data; r.rc = rc;
             console.log("[EE-OCR] read at", deg, "known words", r.words);
             if (!best || r.words > best.words) best = r;
             return r;
@@ -610,6 +637,20 @@
               });
             });
           });
+        }).then(function(r){
+          /* second, closer look at just the ingredient area */
+          var rect = null; try { rect = focusRect(r.data, r.rc.width, r.rc.height); } catch(e){}
+          if (!rect) return r;
+          progress(thumb, "Taking a closer look at the ingredients…", 0.95);
+          return w.setParameters({ tessedit_pageseg_mode: "4" }).then(function(){
+            return w.recognize(r.rc, { rectangle: rect });
+          }).then(function(res){
+            var r2 = cleanOcr(res.data);
+            var n1 = parseLabel(r.text).length, n2 = parseLabel(r2.text).length;
+            console.log("[EE-OCR] close look", n1, "->", n2, "items");
+            if (n2 > n1 && n2 >= 2){ r2.full = (r2.full || r2.text) + "\n" + (r.full || ""); return r2; }
+            return r;
+          }).catch(function(){ return r; });
         }).then(function(r){ w.terminate(); return r; }, function(e){ w.terminate(); throw e; });
       });
     }).then(function(r){
@@ -1198,6 +1239,6 @@
     review.addEventListener("submit", function(e){ MODE = pair[1]; onReviewSubmit(e); });
   });
   startGate();
-  globalThis.__ee = { labelKeys:labelKeys, checkFoodLabel:checkFoodLabel, checkSuppLabel:checkSuppLabel, suppFacts:suppFacts, runSearch:runSearch, setMode:function(m){ MODE = m; }, parseLabel:parseLabel, classify:classify, setItems:setItems, photoSkew:photoSkew, rotateCanvas:rotateCanvas, cleanOcr:cleanOcr, vocabScore:vocabScore, evenLight:evenLight };
+  globalThis.__ee = { labelKeys:labelKeys, checkFoodLabel:checkFoodLabel, checkSuppLabel:checkSuppLabel, suppFacts:suppFacts, runSearch:runSearch, setMode:function(m){ MODE = m; }, parseLabel:parseLabel, classify:classify, setItems:setItems, photoSkew:photoSkew, rotateCanvas:rotateCanvas, cleanOcr:cleanOcr, focusRect:focusRect, vocabScore:vocabScore, evenLight:evenLight };
 })();
 
