@@ -1,4 +1,4 @@
-/* The Ultimate Eczema Guide (c) MJ Empowered LLC. Build v261216143143 (staging). The guide data is not in this file. */
+/* The Ultimate Eczema Guide (c) MJ Empowered LLC. Build v261216145655 (staging). The guide data is not in this file. */
 (function(){
   var me = document.currentScript;
   var mount = document.getElementById("ee-mount");
@@ -13,7 +13,7 @@
      The guide's data lives on Michelle's private server (Google Apps Script), never in this code.
      Members unlock once with their purchase email; the server answers each search or scan. */
   var API_URL = window.EE_API_URL || "";
-  var ENGINE_V = "v261216143143";
+  var ENGINE_V = "v261216145655";
   var TOK_KEY = "ee_member_v1";
   function getTok(){ try { return localStorage.getItem(TOK_KEY) || ""; } catch(e){ return window.__eeTok || ""; } }
   function setTok(t){ window.__eeTok = t; try { if (t) localStorage.setItem(TOK_KEY, t); else localStorage.removeItem(TOK_KEY); } catch(e){} }
@@ -213,6 +213,16 @@
     if (start > -1) t = t.slice(start).replace(/^ingr[eé]dien[ts]s?\s*[:;.\-]?/i,"");
     var stop = t.search(/\n\s*(directions|how to use|warning|warnings|caution|cautions|nutrition facts|supplement facts|allergen|contains\s*:?\s*(?:milk|wheat|soy|eggs?|peanuts?|tree nuts?|fish|shellfish|sesame|almonds?|coconut)|other information|storage|store at|contact|made in|distributed|manu\w{0,3}ctured|keep out|for external|net wt|net\.? ?wt|www\.|questions|suitable for|serving size|serving suggestion|batch|lot\b|expiry|exp\.? date|best before|use by|this is a|this product|recommended (use|dose|daily)|suggested use|dosage|do not exceed|take (one|two|1|2|\d)|store in|keep (in|away|the)|email|tel\b|phone)\b/i);
     if (stop > -1) t = t.slice(0, stop);
+    /* the list ends at a full stop: if the next lines don't read like more ingredients (an address, a slogan), stop there */
+    var lines = t.split("\n"), commas = 0;
+    for (var li = 0; li < lines.length - 1; li++){
+      commas += (lines[li].match(/,/g) || []).length;
+      var next = lines[li+1].trim();
+      if (commas >= 2 && /\.\s*[^a-z0-9]{0,2}$/i.test(lines[li].trim()) && !/,\s*$/.test(next) && (next.match(/,/g) || []).length < 2 && !/^(contains|less than|\d+%|and )/i.test(next)){
+        lines = lines.slice(0, li + 1); break;
+      }
+    }
+    t = lines.join("\n");
     t = t.replace(/-\n\s*/g,"").replace(/([a-z]{3,})\n([a-z]{1,2})(?=[,.;)]|\s|$)/g,"$1$2").replace(/\n+/g," ");
     t = t.replace(/\(?\s*\d+(\.\d+)?\s*%\s*\)?/g, " ");   /* "(67%)" */
     t = t.replace(/\bmay contain\s*\(?\+\/-\)?\s*:?/ig,",");
@@ -243,9 +253,12 @@
     if (t.indexOf(")") < 0) t = t.replace(/\(/g, "");
     vocabScore("");
     var mostlyCaps = (t.match(/[A-Z]/g) || []).length > 0.7 * (t.match(/[a-z]/ig) || []).length;
+    var words0 = t.split(/\s+/).length;
     var words = t.split(/\s+/).filter(function(w){
       /* keep real words and plain numbers; drop specks like '0| or =) */
       if (/[{}|\[\]=<>\\_~^]/.test(w)) return false;                       /* specks like Hae} or |'0 */
+      if (/["“”„«»]/.test(w) || /^[a-z]$/i.test(w) && !/^[&+]$/.test(w)) return false;   /* glare specks: stray quotes, lone letters ("Q", "2 \"aot") */
+      if (/^\d+$/.test(w) && words0 > 1) return false;                                   /* a lone number inside a name */
       if (mostlyCaps && /^[a-z]{1,3}$/.test(w) && !/^(and|of|or|as|in|for|with|the|to)$/.test(w)) return false;   /* stray lowercase bits in a CAPS label */
       return /[a-z]/i.test(w) || /^\d+%?$/.test(w);
     }).map(function(w){
@@ -362,8 +375,17 @@
     var best=0, bs=-1;
     /* Labels are photographed roughly upright or sideways, never at 45°. Skipping the diagonals stops
        patterned backgrounds (plaid, tiles, granite) from winning over the text lines. */
-    for (var a=-89;a<=90;a+=2){ var m=((a%90)+90)%90; if (m>35 && m<55) continue; var v=score(a); if (v>bs){ bs=v; best=a; } }
+    /* Most photos are taken upright, so a near-level angle wins unless sideways text is clearly stronger
+       (table borders, barcodes and side text would otherwise turn an upright photo sideways). */
+    var bh=0, sh=-1, bv=90, sv=-1;
+    for (var a=-89;a<=90;a+=2){
+      var m=((a%90)+90)%90; if (m>35 && m<55) continue;
+      var v=score(a), level = Math.abs(a) <= 35;
+      if (level){ if (v>sh){ sh=v; bh=a; } } else if (v>sv){ sv=v; bv=a; }
+    }
+    if (sv > sh*1.35){ best=bv; bs=sv; } else { best=bh; bs=sh; }
     var fine=best; for (var a=best-2;a<=best+2;a+=0.5){ var v=score(a); if (v>bs){ bs=v; fine=a; } }
+    window.__eeSkewDbg = { level:bh, levelScore:Math.round(sh), side:bv, sideScore:Math.round(sv) };
     return fine;
   }
   function photoSkew(canvas){
@@ -891,7 +913,12 @@
   /* returns the length of the best key that matches, 0 if none */
   function labelMatchLen(low, name){
     var best = 0;
-    labelKeys(name).forEach(function(k){ if (k.length > best && pluralRx(k).test(low)) best = k.length; });
+    labelKeys(name).forEach(function(k){
+      if (k.length > best && pluralRx(k).test(low)) best = k.length;
+      /* every word there but split by a misread word ("sweet Q oral potato") still counts, just a little less */
+      var ws = k.split(/\s+/);
+      if (ws.length > 1 && k.length - 1 > best && ws.every(function(w){ return w.length > 2 && pluralRx(w).test(low); })) best = k.length - 1;
+    });
     return best;
   }
   /* Match a label item to a guide entry by its main name only ("Cabbage (green, red)" -> "cabbage") */
