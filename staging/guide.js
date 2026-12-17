@@ -1,4 +1,4 @@
-/* The Ultimate Eczema Guide (c) MJ Empowered LLC. Build v261217152658 (staging). The guide data is not in this file. */
+/* The Ultimate Eczema Guide (c) MJ Empowered LLC. Build v261217153113 (staging). The guide data is not in this file. */
 (function(){
   var me = document.currentScript;
   var mount = document.getElementById("ee-mount");
@@ -13,7 +13,7 @@
      The guide's data lives on Michelle's private server (Google Apps Script), never in this code.
      Members unlock once with their purchase email; the server answers each search or scan. */
   var API_URL = window.EE_API_URL || "";
-  var ENGINE_V = "v261217152658";
+  var ENGINE_V = "v261217153113";
   var TOK_KEY = "ee_member_v1";
   function getTok(){ try { return localStorage.getItem(TOK_KEY) || ""; } catch(e){ return window.__eeTok || ""; } }
   function setTok(t){ window.__eeTok = t; try { if (t) localStorage.setItem(TOK_KEY, t); else localStorage.removeItem(TOK_KEY); } catch(e){} }
@@ -1384,7 +1384,9 @@
     if (!top) return;
     var kids = Array.prototype.slice.call(card.children), i = kids.indexOf(top) + 1;
     /* keep the first tags row (or the one-line summary) visible */
-    if (kids[i] && (kids[i].classList.contains("ee-tags") || kids[i].classList.contains("ee-note") || kids[i].tagName === "P")) i++;
+    /* a section heading stays with its tags ("Root-cause support" never shows alone) */
+    if (kids[i] && kids[i].classList.contains("ee-label") && kids[i+1] && kids[i+1].classList.contains("ee-tags")) i += 2;
+    else if (kids[i] && (kids[i].classList.contains("ee-tags") || kids[i].classList.contains("ee-note") || kids[i].tagName === "P")) i++;
     var rest = kids.slice(i);
     if (!rest.length) return;
     var body = document.createElement("div"); body.className = "ee-fold-body";
