@@ -1,4 +1,4 @@
-/* The Ultimate Eczema Guide (c) MJ Empowered LLC. Build v261217162222 (staging). The guide data is not in this file. */
+/* The Ultimate Eczema Guide (c) MJ Empowered LLC. Build v261217162749 (staging). The guide data is not in this file. */
 (function(){
   var me = document.currentScript;
   var mount = document.getElementById("ee-mount");
@@ -13,7 +13,7 @@
      The guide's data lives on Michelle's private server (Google Apps Script), never in this code.
      Members unlock once with their purchase email; the server answers each search or scan. */
   var API_URL = window.EE_API_URL || "";
-  var ENGINE_V = "v261217162222";
+  var ENGINE_V = "v261217162749";
   var TOK_KEY = "ee_member_v1";
   function getTok(){ try { return localStorage.getItem(TOK_KEY) || ""; } catch(e){ return window.__eeTok || ""; } }
   function setTok(t){ window.__eeTok = t; try { if (t) localStorage.setItem(TOK_KEY, t); else localStorage.removeItem(TOK_KEY); } catch(e){} }
@@ -958,7 +958,7 @@
       (f.nutrients && f.nutrients.length ? '<p class="ee-note"><strong>Good source of:</strong> '+f.nutrients.map(esc).join(", ")+'</p>' : '')+
       (f.note ? '<p class="ee-note">'+esc(f.note)+'</p>' : '')+
       (f.concerns ? '<p class="ee-note"><strong>Keep in mind:</strong> '+esc(f.concerns)+'</p>' : '')+
-      (f.shop ? '<p class="ee-label">Shopping tips</p>'+f.shop.map(function(t){ return '<p class="ee-note">'+esc(t.text)+'</p>'; }).join("") : '')+
+      (f.quality || f.shop ? '<p class="ee-label">Shopping tips</p>'+(f.quality ? '<p class="ee-note"><strong>Best choice:</strong> '+esc(f.quality)+'</p>' : '')+(f.shop || []).map(function(t){ return '<p class="ee-note">'+esc(t.text)+'</p>'; }).join("") : '')+
       (f.draft ? '<p class="ee-draft">Newly added: ratings under review. The gut rating is suggested from similar foods.</p>' : '')+
       membersSay(f.name, "Food")+
       footer(f.name, foodSources(f), "Food")+
