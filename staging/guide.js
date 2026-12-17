@@ -1,4 +1,4 @@
-/* The Ultimate Eczema Guide (c) MJ Empowered LLC. Build v261217155257 (staging). The guide data is not in this file. */
+/* The Ultimate Eczema Guide (c) MJ Empowered LLC. Build v261217155626 (staging). The guide data is not in this file. */
 (function(){
   var me = document.currentScript;
   var mount = document.getElementById("ee-mount");
@@ -13,7 +13,7 @@
      The guide's data lives on Michelle's private server (Google Apps Script), never in this code.
      Members unlock once with their purchase email; the server answers each search or scan. */
   var API_URL = window.EE_API_URL || "";
-  var ENGINE_V = "v261217155257";
+  var ENGINE_V = "v261217155626";
   var TOK_KEY = "ee_member_v1";
   function getTok(){ try { return localStorage.getItem(TOK_KEY) || ""; } catch(e){ return window.__eeTok || ""; } }
   function setTok(t){ window.__eeTok = t; try { if (t) localStorage.setItem(TOK_KEY, t); else localStorage.removeItem(TOK_KEY); } catch(e){} }
@@ -781,7 +781,10 @@
 
   function benefitTags(obj, why){
     return Object.keys(obj||{}).filter(function(k){ return POS.test(obj[k]); })
-      .map(function(k){ return '<span class="ee-tag ee-good">✓ '+esc(k)+(/^mildly/i.test(obj[k])?' (mild)':/^strongly/i.test(obj[k])?' (strong)':'')+(why && why[k] ? ' · high in '+esc(why[k].join(" and ")) : '')+'</span>'; }).join("");
+      .map(function(k){
+        var label = '✓ '+esc(k)+(/^mildly/i.test(obj[k])?' (mild)':/^strongly/i.test(obj[k])?' (strong)':'')+(why && why[k] ? ' · '+(k === "Gut healing" ? "" : "high in ")+esc(why[k].join(" and ")) : '');
+        return k === "Gut healing" ? tipTag("gut", "", "ee-good", label) : '<span class="ee-tag ee-good">'+label+'</span>';
+      }).join("");
   }
   /* ============ TAG EXPLANATIONS (copy approved by Michelle, Dec 17 2026) ============ */
   function isLiberator(v){ return /^(yes|weak)/i.test(v || ""); }
@@ -808,6 +811,9 @@
       levels:[["Low","under 100 micrograms per kilogram of food.",/^low/],["Medium","100 to 500.",/^medium/],["High","over 500.",/^high/],
               ["Varies","studies measured different amounts.",/^varies/],["No data","we haven’t found a reliable measurement for this food yet.",/no data/]] },
     hi: { title:"High in", body:[], dyn:true },
+    gut: { title:"Gut healing", body:[
+      "These foods support the gut lining. Prebiotic fiber and resistant starch feed good gut bacteria, which turn them into butyrate, the main fuel for the cells that line your gut. Butter and ghee contain some butyrate already. Glycine and collagen (in bone broth and gelatin) are building blocks the gut uses to repair itself.",
+      "If you have SIBO or IBS, prebiotic foods can make bloating worse at first. Start small."] },
     lib: { title:"Histamine liberator", body:[
       "Some foods seem to make your body release more of its own histamine, even when the food itself isn’t high in histamine. Researchers are still debating how this happens, and most of what we know comes from what people with histamine problems report, not from lab proof. Many people still find these foods make them itchy or flare.",
       "If you’re working on lowering histamine, it can help to go easy on these foods and bring them back slowly once your gut and skin have calmed down.",
