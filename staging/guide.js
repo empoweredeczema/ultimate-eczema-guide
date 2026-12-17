@@ -1,4 +1,4 @@
-/* The Ultimate Eczema Guide (c) MJ Empowered LLC. Build v261217155647 (staging). The guide data is not in this file. */
+/* The Ultimate Eczema Guide (c) MJ Empowered LLC. Build v261217161251 (staging). The guide data is not in this file. */
 (function(){
   var me = document.currentScript;
   var mount = document.getElementById("ee-mount");
@@ -13,7 +13,7 @@
      The guide's data lives on Michelle's private server (Google Apps Script), never in this code.
      Members unlock once with their purchase email; the server answers each search or scan. */
   var API_URL = window.EE_API_URL || "";
-  var ENGINE_V = "v261217155647";
+  var ENGINE_V = "v261217161251";
   var TOK_KEY = "ee_member_v1";
   function getTok(){ try { return localStorage.getItem(TOK_KEY) || ""; } catch(e){ return window.__eeTok || ""; } }
   function setTok(t){ window.__eeTok = t; try { if (t) localStorage.setItem(TOK_KEY, t); else localStorage.removeItem(TOK_KEY); } catch(e){} }
@@ -985,11 +985,12 @@
     return '<div class="ee-card"><div class="ee-card-top"><div><div class="ee-type">Supplement · '+esc(s.kind)+'</div><h3>'+esc(s.name)+'</h3></div>'+
       '<span class="ee-tag '+tagClass(s.containsHistamine,true)+'">Contains histamine: '+esc(s.containsHistamine)+'</span></div>'+
       (tags ? '<p class="ee-label">Root-cause support</p><div class="ee-tags">'+tags+'</div>' : '')+
+      (s.tsw ? '<p class="ee-note"><strong>TSW:</strong> '+esc(s.tsw)+'</p>' : '')+
       '<p class="ee-note"><strong>Pregnancy:</strong> '+safetyLine(s.pregnancy, s.pregNote, "in pregnancy")+'<br><strong>Breastfeeding:</strong> '+safetyLine(s.breastfeeding, s.bfNote, "while breastfeeding")+'</p>'+
       (s.concerns ? '<p class="ee-note"><strong>Watch out:</strong> '+esc(s.concerns)+'</p>' : '')+
       (s.link ? '<a class="ee-link" href="'+esc(s.link)+'" target="_blank" rel="noopener sponsored">View product →</a>' : '')+
       membersSay(s.name, "Supplement")+
-      footer(s.name, s.sources || [], "Supplement")+
+      footer(s.name, (s.sources || []).concat(s.tswSources ? [{ label:"TSW", list:s.tswSources }] : []), "Supplement")+
       '</div>';
   }
 
