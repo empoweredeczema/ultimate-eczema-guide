@@ -1,4 +1,4 @@
-/* The Ultimate Eczema Guide (c) MJ Empowered LLC. Build v261217142343 (staging). The guide data is not in this file. */
+/* The Ultimate Eczema Guide (c) MJ Empowered LLC. Build v261217143610 (staging). The guide data is not in this file. */
 (function(){
   var me = document.currentScript;
   var mount = document.getElementById("ee-mount");
@@ -13,7 +13,7 @@
      The guide's data lives on Michelle's private server (Google Apps Script), never in this code.
      Members unlock once with their purchase email; the server answers each search or scan. */
   var API_URL = window.EE_API_URL || "";
-  var ENGINE_V = "v261217142343";
+  var ENGINE_V = "v261217143610";
   var TOK_KEY = "ee_member_v1";
   function getTok(){ try { return localStorage.getItem(TOK_KEY) || ""; } catch(e){ return window.__eeTok || ""; } }
   function setTok(t){ window.__eeTok = t; try { if (t) localStorage.setItem(TOK_KEY, t); else localStorage.removeItem(TOK_KEY); } catch(e){} }
@@ -847,12 +847,12 @@
       if (data.details.length < 3){ msg.textContent = "Please tell us a little about what looks off."; form.querySelector("#ee-r-details").focus(); return; }
       var btn = form.querySelector(".ee-btn"); btn.disabled = true; btn.textContent = "Sending…"; msg.textContent = "";
       var send = typeof api === "function" ? api("report", data)
-        : Promise.resolve().then(function(){ location.href = "mailto:empoweredeczema@gmail.com?subject="+encodeURIComponent("Correction: "+item)+"&body="+encodeURIComponent(data.what+"\n\n"+data.details+(data.source ? "\n\nSource: "+data.source : "")); });
+        : Promise.reject(new Error("This preview copy can’t send notes. Try it on the guide itself."));
       send.then(function(){
         form.innerHTML = '<button type="button" class="ee-tip-close" aria-label="Close">×</button><h3>Thank you!</h3><p>Your note went straight to Michelle. If it checks out, the guide gets updated in the next monthly update.</p>';
       }).catch(function(e){
         btn.disabled = false; btn.textContent = "Send";
-        msg.textContent = e && e.message && e.message !== "auth" && /limit|today/i.test(e.message) ? e.message : "That didn’t send. Check your connection and try again.";
+        msg.textContent = e && e.message && e.message !== "auth" && /limit|today|preview/i.test(e.message) ? e.message : "That didn’t send. Check your connection and try again.";
       });
     });
     root.appendChild(box);
