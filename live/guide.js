@@ -1,4 +1,4 @@
-/* The Ultimate Eczema Guide (c) MJ Empowered LLC. Build v261218083442 (live). The guide data is not in this file. */
+/* The Ultimate Eczema Guide (c) MJ Empowered LLC. Build v261218112943 (live). The guide data is not in this file. */
 (function(){
   var me = document.currentScript;
   var mount = document.getElementById("ee-mount");
@@ -13,7 +13,7 @@
      The guide's data lives on Michelle's private server (Google Apps Script), never in this code.
      Members unlock once with their purchase email; the server answers each search or scan. */
   var API_URL = window.EE_API_URL || "";
-  var ENGINE_V = "v261218083442";
+  var ENGINE_V = "v261218112943";
   var TOK_KEY = "ee_member_v1";
   function getTok(){ try { return localStorage.getItem(TOK_KEY) || ""; } catch(e){ return window.__eeTok || ""; } }
   function setTok(t){ window.__eeTok = t; try { if (t) localStorage.setItem(TOK_KEY, t); else localStorage.removeItem(TOK_KEY); } catch(e){} }
@@ -252,8 +252,15 @@
   /* Raw OCR text -> list of ingredient strings */
   function parseLabel(raw){
     var t = (raw||"").replace(/\r/g,"");
-    var start = t.search(/ingr[eé]dien[ts]s?\s*[:;.\-]?/i);
-    if (start > -1) t = t.slice(start).replace(/^ingr[eé]dien[ts]s?\s*[:;.\-]?/i,"");
+    /* Find the real "Ingredients:" heading. OCR often misreads it (lngredients, INGREDlENTS, 1NGREDIENTS),
+       and labels use the word in sentences too ("no refined sugar is added as an ingredient;"), so prefer a heading with a colon */
+    var HEAD = /(?:[il1|!]\s?)?[nm]\s?g\s?r\s?[eé3]\s?d\s?[il1|!]\s?e\s?n\s?[ts]\s?s?/i, start = -1, m, re;
+    re = new RegExp(HEAD.source + "\\s*[:;]", "ig");
+    while ((m = re.exec(t))){ if (!/\b(an|as an|one|any|no)\s*$/i.test(t.slice(Math.max(0, m.index - 8), m.index))){ start = m.index; break; } }
+    if (start < 0){ re = new RegExp("(^|\\n)\\s*" + HEAD.source, "ig"); if ((m = re.exec(t))) start = m.index + m[1].length; }
+    if (start < 0){ re = new RegExp(HEAD.source, "ig");
+      while ((m = re.exec(t))){ if (!/\b(an|as an|one|any|no)\s*$/i.test(t.slice(Math.max(0, m.index - 8), m.index))){ start = m.index; break; } } }
+    if (start > -1) t = t.slice(start).replace(new RegExp("^\\s*" + HEAD.source + "\\s*[:;.\\-]?", "i"), "");
     var stop = t.search(/\n\s*(directions|how to use|warning|warnings|caution|cautions|nutrition facts|supplement facts|allergen|contains\s*:?\s*(?:milk|wheat|soy|eggs?|peanuts?|tree nuts?|fish|shellfish|sesame|almonds?|coconut)|other information|storage|store at|contact|made in|distributed|manu\w{0,3}ctured|keep out|for external|net wt|net\.? ?wt|www\.|questions|suitable for|serving size|serving suggestion|batch|lot\b|expiry|exp\.? date|best before|use by|this is a|this product|recommended (use|dose|daily)|suggested use|dosage|do not exceed|take (one|two|1|2|\d)|store in|keep (in|away|the)|email|tel\b|phone)\b/i);
     if (stop > -1) t = t.slice(0, stop);
     /* the list ends at a full stop: if the next lines don't read like more ingredients (an address, a slogan), stop there */
