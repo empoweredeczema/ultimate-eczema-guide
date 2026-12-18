@@ -1,4 +1,4 @@
-/* The Ultimate Eczema Guide (c) MJ Empowered LLC. Build v261217164523 (staging). The guide data is not in this file. */
+/* The Ultimate Eczema Guide (c) MJ Empowered LLC. Build v261218063828 (staging). The guide data is not in this file. */
 (function(){
   var me = document.currentScript;
   var mount = document.getElementById("ee-mount");
@@ -13,7 +13,7 @@
      The guide's data lives on Michelle's private server (Google Apps Script), never in this code.
      Members unlock once with their purchase email; the server answers each search or scan. */
   var API_URL = window.EE_API_URL || "";
-  var ENGINE_V = "v261217164523";
+  var ENGINE_V = "v261218063828";
   var TOK_KEY = "ee_member_v1";
   function getTok(){ try { return localStorage.getItem(TOK_KEY) || ""; } catch(e){ return window.__eeTok || ""; } }
   function setTok(t){ window.__eeTok = t; try { if (t) localStorage.setItem(TOK_KEY, t); else localStorage.removeItem(TOK_KEY); } catch(e){} }
@@ -1419,6 +1419,39 @@
 
   /* ======================= WIRING ======================= */
   var root = document.getElementById("ee-tool");
+
+  /* Center the crop of any photo banner above the tool (set in systeme.io), so it shows the middle of the photo, not the top edge */
+  function centerBanners(){
+    try {
+      if (!root) return;
+      var top = root.getBoundingClientRect().top + window.scrollY, photo = "";
+      [].slice.call(document.querySelectorAll("body *")).forEach(function(el){
+        if (root.contains(el) || el.contains(root)) return;
+        var cs = getComputedStyle(el);
+        if (!/url\(/.test(cs.backgroundImage)) return;
+        var r = el.getBoundingClientRect();
+        if (r.height < 40 || r.bottom + window.scrollY > top + 5) return;
+        el.style.setProperty("background-position", "center center", "important");
+        el.style.setProperty("background-size", "cover", "important");
+        if (!photo) photo = cs.backgroundImage;
+      });
+      /* Put the same photo on the plain green sides of the page */
+      if (!photo) return;
+      var el = root.parentElement;
+      while (el && el !== document.documentElement){
+        var c = (getComputedStyle(el).backgroundColor.match(/\d+(\.\d+)?/g) || []).map(Number);
+        var greenish = c.length >= 3 && (c.length < 4 || c[3] > 0) && c[1] > c[0] && c[1] > c[2] && c[1] < 235;
+        if (greenish && !/url\(/.test(getComputedStyle(el).backgroundImage)){
+          el.style.setProperty("background-image", photo, "important");
+          el.style.setProperty("background-size", "cover", "important");
+          el.style.setProperty("background-position", "center center", "important");
+          el.style.setProperty("background-attachment", "fixed", "important");
+        }
+        el = el.parentElement;
+      }
+    } catch(e){}
+  }
+  centerBanners(); setTimeout(centerBanners, 800); setTimeout(centerBanners, 2500);
   new MutationObserver(function(muts){
     muts.forEach(function(m){ m.addedNodes.forEach(function(n){
       if (n.nodeType !== 1) return;
