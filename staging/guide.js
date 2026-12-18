@@ -1,4 +1,4 @@
-/* The Ultimate Eczema Guide (c) MJ Empowered LLC. Build v261218121857 (staging). The guide data is not in this file. */
+/* The Ultimate Eczema Guide (c) MJ Empowered LLC. Build v261218122226 (staging). The guide data is not in this file. */
 (function(){
   var me = document.currentScript;
   var mount = document.getElementById("ee-mount");
@@ -13,7 +13,7 @@
      The guide's data lives on Michelle's private server (Google Apps Script), never in this code.
      Members unlock once with their purchase email; the server answers each search or scan. */
   var API_URL = window.EE_API_URL || "";
-  var ENGINE_V = "v261218121857";
+  var ENGINE_V = "v261218122226";
   var TOK_KEY = "ee_member_v1";
   function getTok(){ try { return localStorage.getItem(TOK_KEY) || ""; } catch(e){ return window.__eeTok || ""; } }
   function setTok(t){ window.__eeTok = t; try { if (t) localStorage.setItem(TOK_KEY, t); else localStorage.removeItem(TOK_KEY); } catch(e){} }
